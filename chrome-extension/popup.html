@@ -42,6 +42,11 @@
             </div>
           </div>
 
+          <div class="field">
+            <label for="backendUrl">Backend API URL</label>
+            <input id="backendUrl" type="text" value="http://localhost:8000" placeholder="https://your-app.onrender.com" />
+          </div>
+
           <div id="idleActions">
             <button id="startBtn" class="btn btn-primary">
               🎧 Listen to Playing Tab &amp; Analyze
@@ -99,6 +104,8 @@
               <span class="metric-label">Segment Timestamps</span>
               <div id="segmentsList" class="segments-list"></div>
             </div>
+
+            <div id="speechBox" class="next-step safe hidden"></div>
 
             <p id="ntfyStatus" class="muted-sm"></p>
             <p class="disclaimer">

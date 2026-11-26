@@ -1,3 +1,5 @@
+import { encodeFileTo16kWav } from './audio';
+
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
 const INCONCLUSIVE_PATTERN =
@@ -79,6 +81,14 @@ export async function analyzeAudio({
   }
   if (transcript && transcript.trim()) {
     formData.append('transcript', transcript.trim());
+  } else if (
+    file.type !== 'audio/wav' &&
+    !String(file.name || '').toLowerCase().endsWith('.wav')
+  ) {
+    const sttWav = await encodeFileTo16kWav(file);
+    if (sttWav) {
+      formData.append('stt_file', sttWav);
+    }
   }
 
   const res = await fetch(`${API_BASE}/api/analyze`, {

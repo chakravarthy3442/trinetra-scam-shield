@@ -485,6 +485,7 @@
               <span id="scoreText">Score: -</span>
               <span id="verdictSubText">DetectifAI Aletheia</span>
             </div>
+            <div id="speechCuesBox" class="safe-word-box hidden"></div>
             <div id="timelineRow" class="timeline-row hidden"></div>
             <p class="disclaimer">
               <strong>A score is evidence, not 100% proof.</strong> Call codecs or background noise can affect automated scores.
@@ -529,6 +530,7 @@
     safeWordBox: shadow.getElementById('safeWordBox'),
     scoreText: shadow.getElementById('scoreText'),
     verdictSubText: shadow.getElementById('verdictSubText'),
+    speechCuesBox: shadow.getElementById('speechCuesBox'),
     timelineRow: shadow.getElementById('timelineRow'),
     pdfBtn: shadow.getElementById('pdfBtn'),
   };
@@ -646,6 +648,27 @@
       els.scoreText.textContent = `Aletheia: ${rawScore} (${rawV})`;
       els.verdictSubText.textContent =
         rawV === 'REAL' ? 'Human speech' : rawV === 'FAKE' ? 'AI-cloned' : 'Aletheia';
+
+      const matched = currentResult.coercion_check?.matched_phrases || [];
+      if (currentResult.coercion_check?.flagged || currentResult.detected_transcript) {
+        els.speechCuesBox.classList.remove('hidden');
+        if (currentResult.coercion_check?.flagged) {
+          els.speechCuesBox.style.background = '#fffbeb';
+          els.speechCuesBox.style.borderColor = '#fcd34d';
+          els.speechCuesBox.style.color = '#78350f';
+          const quote = currentResult.detected_transcript
+            ? ` — "${currentResult.detected_transcript.slice(0, 110)}"`
+            : '';
+          els.speechCuesBox.textContent = `⚠️ Scam phrases (${matched.slice(0, 4).join(', ')})${quote}`;
+        } else {
+          els.speechCuesBox.style.background = '#f8fafc';
+          els.speechCuesBox.style.borderColor = '#e2e8f0';
+          els.speechCuesBox.style.color = '#334155';
+          els.speechCuesBox.textContent = `Heard: "${currentResult.detected_transcript.slice(0, 120)}"`;
+        }
+      } else {
+        els.speechCuesBox.classList.add('hidden');
+      }
 
       els.pdfBtn.classList.toggle(
         'hidden',

@@ -1,10 +1,11 @@
-const BACKEND_URL = 'http://localhost:8000';
+const DEFAULT_BACKEND_URL = 'http://localhost:8000';
 
 const els = {
   apiBadge: document.getElementById('apiBadge'),
   familyName: document.getElementById('familyName'),
   speakerId: document.getElementById('speakerId'),
   captureSeconds: document.getElementById('captureSeconds'),
+  backendUrl: document.getElementById('backendUrl'),
   idleActions: document.getElementById('idleActions'),
   listeningBox: document.getElementById('listeningBox'),
   analyzingBox: document.getElementById('analyzingBox'),
@@ -23,6 +24,7 @@ const els = {
   eidosSub: document.getElementById('eidosSub'),
   segmentsWrap: document.getElementById('segmentsWrap'),
   segmentsList: document.getElementById('segmentsList'),
+  speechBox: document.getElementById('speechBox'),
   ntfyStatus: document.getElementById('ntfyStatus'),
   pdfBtn: document.getElementById('pdfBtn'),
   resetBtn: document.getElementById('resetBtn'),
@@ -36,9 +38,13 @@ function formatTimer(secs) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function getBackendUrl() {
+  return (els.backendUrl?.value || DEFAULT_BACKEND_URL).trim().replace(/\/$/, '') || DEFAULT_BACKEND_URL;
+}
+
 async function checkHealth() {
   try {
-    const res = await fetch(`${BACKEND_URL}/health`);
+    const res = await fetch(`${getBackendUrl()}/health`);
     const data = await res.json();
     if (data.detectif_configured) {
       els.apiBadge.textContent = 'API Ready';
@@ -123,6 +129,21 @@ function renderVerdict(result) {
     els.segmentsWrap.classList.add('hidden');
   }
 
+  if (result.detected_transcript || result.coercion_check?.flagged) {
+    els.speechBox.classList.remove('hidden');
+    const phrases = (result.coercion_check?.matched_phrases || []).join(', ');
+    const snippet = result.detected_transcript ? `"${result.detected_transcript}"` : '';
+    if (result.coercion_check?.flagged) {
+      els.speechBox.className = 'next-step';
+      els.speechBox.textContent = `⚠️ Scam words detected (${phrases}): ${snippet}`;
+    } else {
+      els.speechBox.className = 'next-step safe';
+      els.speechBox.textContent = `Heard: ${snippet}`;
+    }
+  } else {
+    els.speechBox.classList.add('hidden');
+  }
+
   els.ntfyStatus.textContent = result.ntfy_alert_sent
     ? '🔔 Family check-in alert sent via ntfy.sh'
     : 'ntfy.sh family alert not triggered.';
@@ -177,6 +198,7 @@ els.startBtn.addEventListener('click', async () => {
         familyName: els.familyName.value.trim(),
         speakerId: els.speakerId.value.trim(),
         captureSeconds: els.captureSeconds.value,
+        backendUrl: getBackendUrl(),
       },
     });
 
@@ -185,7 +207,7 @@ els.startBtn.addEventListener('click', async () => {
       streamId,
       tabTitle: tab.title,
       autoStopSeconds: Number(els.captureSeconds.value),
-      backendUrl: BACKEND_URL,
+      backendUrl: getBackendUrl(),
       familyMemberName: els.familyName.value.trim(),
       speakerId: els.speakerId.value.trim(),
     });
@@ -208,7 +230,7 @@ els.pdfBtn.addEventListener('click', async () => {
   els.pdfBtn.disabled = true;
   els.pdfBtn.textContent = 'Generating PDF...';
   try {
-    const res = await fetch(`${BACKEND_URL}/api/evidence-pdf`, {
+    const res = await fetch(`${getBackendUrl()}/api/evidence-pdf`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -250,8 +272,15 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
-(async () => {
+els.backendUrl.addEventListener('change', async () => {
+  const stored = await chrome.storage.local.get('shieldPrefs');
+  await chrome.storage.local.set({
+    shieldPrefs: { ...(stored.shieldPrefs || {}), backendUrl: getBackendUrl() },
+  });
   checkHealth();
+});
+
+(async () => {
   const stored = await chrome.storage.local.get(['shieldState', 'shieldPrefs']);
   if (stored.shieldPrefs) {
     els.familyName.value = stored.shieldPrefs.familyName || '';
@@ -259,6 +288,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (stored.shieldPrefs.captureSeconds != null) {
       els.captureSeconds.value = stored.shieldPrefs.captureSeconds;
     }
+    if (stored.shieldPrefs.backendUrl) {
+      els.backendUrl.value = stored.shieldPrefs.backendUrl;
+    }
   }
+  checkHealth();
   renderState(stored.shieldState);
 })();

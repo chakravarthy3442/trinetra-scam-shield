@@ -335,6 +335,41 @@ export default function VerdictCard({
           )}
         </div>
 
+        {/* Spoken Words & Scam Phrases Detected */}
+        {(result.detected_transcript || result.coercion_check?.flagged) && (
+          <div
+            className={`rounded-xl border px-3.5 py-2.5 text-xs ${
+              result.coercion_check?.flagged
+                ? 'border-amber-300 bg-amber-50 text-amber-950'
+                : 'border-slate-200 bg-slate-50 text-slate-700'
+            }`}
+          >
+            <p className="font-bold uppercase tracking-wide text-[10px]">
+              {result.coercion_check?.flagged
+                ? 'Suspicious Speech Phrases Detected'
+                : 'Speech Transcript Checked'}
+            </p>
+            {result.detected_transcript && (
+              <p className="mt-1 italic text-slate-800">
+                &ldquo;{result.detected_transcript}&rdquo;
+              </p>
+            )}
+            {Array.isArray(result.coercion_check?.matched_phrases) &&
+              result.coercion_check.matched_phrases.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {result.coercion_check.matched_phrases.map((phrase) => (
+                    <span
+                      key={phrase}
+                      className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[10px] font-bold text-amber-950"
+                    >
+                      {phrase}
+                    </span>
+                  ))}
+                </div>
+              )}
+          </div>
+        )}
+
         {/* Interactive Audio Segment Timeline directly visible when audio + segments are present */}
         {(audioFile || segCount > 0) && (
           <div className="space-y-2">

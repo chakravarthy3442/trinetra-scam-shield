@@ -33,6 +33,7 @@ from app.services.detectif import (
 from app.services.history import get_recent_checks, get_session_stats, record_check
 from app.services.ntfy import send_high_risk_alert
 from app.services.pdf_report import build_evidence_pdf
+from app.services.transcribe import transcribe_audio_bytes
 
 router = APIRouter(prefix="/api", tags=["Scam Shield+"])
 
@@ -48,6 +49,7 @@ def _assess_result(
     scored_seconds: Optional[float],
     coercion_flagged: bool,
     speaker_verification: Optional[SpeakerVerifyResult],
+    coercion_categories_count: int = 0,
 ) -> tuple[
     Literal["Likely Genuine", "Suspicious / Needs Verification", "Inconclusive"],
     Literal["low", "medium", "high"],
@@ -57,7 +59,12 @@ def _assess_result(
         speaker_verification is not None and speaker_verification.decision == "no_match"
     )
 
-    if verdict == "fake" or score >= 0.70 or (score >= 0.50 and coercion_flagged):
+    if (
+        verdict == "fake"
+        or score >= 0.70
+        or (score >= 0.50 and coercion_flagged)
+        or (coercion_flagged and coercion_categories_count >= 2)
+    ):
         return "Suspicious / Needs Verification", "high"
 
     if speaker_mismatch and (coercion_flagged or score >= 0.35):
@@ -423,6 +430,10 @@ async def enroll_trusted_voice(
 async def analyze_audio(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(..., description="Audio recording (>4s and <=300s)."),
+    stt_file: Optional[UploadFile] = File(
+        default=None,
+        description="Optional 16kHz PCM WAV copy for automatic speech-to-coercion checking on compressed uploads.",
+    ),
     family_member_name: Optional[str] = Form(default=None),
     speaker_id: Optional[str] = Form(
         default=None,
@@ -438,8 +449,9 @@ async def analyze_audio(
     ),
     settings: Settings = Depends(get_settings),
 ) -> AnalyzeResponse:
-    """Analyze an uploaded audio clip for AI voice cloning, optional speaker match, and coercion signals."""
+    """Analyze an uploaded audio clip for AI voice cloning, spoken scam phrases, and optional speaker match."""
     audio_bytes = await file.read()
+    stt_bytes = await stt_file.read() if stt_file is not None else None
 
     try:
         sha256_hash, duration_seconds = validate_audio_bytes(
@@ -459,6 +471,7 @@ async def analyze_audio(
         else None
     )
     clean_source = (source or "web").strip()[:32] or "web"
+    user_transcript = transcript.strip() if transcript and transcript.strip() else None
 
     detect_task = detect_deepfake(
         audio_bytes=audio_bytes,
@@ -470,30 +483,53 @@ async def analyze_audio(
     speaker_verification: Optional[SpeakerVerifyResult] = None
     speaker_verification_error: Optional[str] = None
 
-    if clean_speaker_id:
-        verify_task = verify_speaker(
+    async def _noop_verify():
+        return None
+
+    async def _noop_transcribe():
+        return None
+
+    verify_task = (
+        verify_speaker(
             audio_bytes=audio_bytes,
             filename=file.filename or "audio.wav",
             content_type=file.content_type,
             speaker_id=clean_speaker_id,
             settings=settings,
         )
-        detect_outcome, verify_outcome = await asyncio.gather(
-            detect_task, verify_task, return_exceptions=True
+        if clean_speaker_id
+        else _noop_verify()
+    )
+    transcribe_task = (
+        _noop_transcribe()
+        if user_transcript
+        else transcribe_audio_bytes(
+            audio_bytes=audio_bytes,
+            filename=file.filename or "audio.wav",
+            content_type=file.content_type,
+            settings=settings,
+            fallback_wav_bytes=stt_bytes,
         )
-        if isinstance(detect_outcome, Exception):
-            if isinstance(detect_outcome, DetectifApiError):
-                raise HTTPException(
-                    status_code=detect_outcome.status_code, detail=detect_outcome.message
-                ) from detect_outcome
-            raise detect_outcome
-        detect_result = detect_outcome
+    )
 
+    detect_outcome, verify_outcome, auto_transcript = await asyncio.gather(
+        detect_task, verify_task, transcribe_task, return_exceptions=True
+    )
+
+    if isinstance(detect_outcome, Exception):
+        if isinstance(detect_outcome, DetectifApiError):
+            raise HTTPException(
+                status_code=detect_outcome.status_code, detail=detect_outcome.message
+            ) from detect_outcome
+        raise detect_outcome
+    detect_result = detect_outcome
+
+    if clean_speaker_id:
         if isinstance(verify_outcome, DetectifApiError):
             speaker_verification_error = verify_outcome.message
         elif isinstance(verify_outcome, Exception):
             speaker_verification_error = str(verify_outcome)
-        else:
+        elif isinstance(verify_outcome, dict):
             speaker_verification = SpeakerVerifyResult(
                 speaker_id=verify_outcome["speaker_id"],
                 display_name=clean_family_name,
@@ -503,14 +539,15 @@ async def analyze_audio(
                 operation_id=verify_outcome["operation_id"],
                 request_id=verify_outcome["request_id"],
             )
-    else:
-        try:
-            detect_result = await detect_task
-        except DetectifApiError as exc:
-            raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    effective_transcript = user_transcript
+    transcript_source: Optional[Literal["user", "auto_speech"]] = "user" if user_transcript else None
+    if not effective_transcript and isinstance(auto_transcript, str) and auto_transcript.strip():
+        effective_transcript = auto_transcript.strip()
+        transcript_source = "auto_speech"
 
     coercion_result: CoercionCheckResult = run_coercion_check(
-        transcript=transcript,
+        transcript=effective_transcript,
         filename=file.filename,
     )
 
@@ -524,6 +561,7 @@ async def analyze_audio(
         scored_seconds=scored_seconds,
         coercion_flagged=coercion_result.flagged,
         speaker_verification=speaker_verification,
+        coercion_categories_count=len(coercion_result.categories),
     )
 
     ntfy_alert_sent = bool(overall_risk == "high" and settings.ntfy_topic)
@@ -560,6 +598,8 @@ async def analyze_audio(
         sha256_hash=sha256_hash,
         duration_seconds=duration_seconds,
         family_member_name=clean_family_name,
+        detected_transcript=effective_transcript,
+        transcript_source=transcript_source,
         coercion_check=coercion_result,
         speaker_verification=speaker_verification,
         speaker_verification_error=speaker_verification_error,

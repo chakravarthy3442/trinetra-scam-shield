@@ -62,6 +62,8 @@ class AnalyzeResponse(BaseModel):
     sha256_hash: str
     duration_seconds: float
     family_member_name: Optional[str] = None
+    detected_transcript: Optional[str] = None
+    transcript_source: Optional[Literal["user", "auto_speech"]] = None
     coercion_check: CoercionCheckResult
     speaker_verification: Optional[SpeakerVerifyResult] = None
     speaker_verification_error: Optional[str] = None

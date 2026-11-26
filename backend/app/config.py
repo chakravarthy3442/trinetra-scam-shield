@@ -24,6 +24,8 @@ class Settings:
     def __init__(self) -> None:
         self.detectif_api_key: str = os.getenv("DETECTIF_API_KEY", "").strip()
         self.ntfy_topic: str = os.getenv("NTFY_TOPIC", "").strip()
+        self.gemini_api_key: str = os.getenv("GEMINI_API_KEY", "").strip()
+        self.groq_api_key: str = os.getenv("GROQ_API_KEY", "").strip()
         self.detectif_base_url: str = os.getenv(
             "DETECTIF_BASE_URL", "https://platform.detectif.ai"
         ).rstrip("/")

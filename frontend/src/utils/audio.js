@@ -158,3 +158,35 @@ export async function extractWaveformPeaks(file, barCount = 48) {
     return null;
   }
 }
+
+/**
+ * Downsample any browser-decodable audio file (MP3/M4A/OGG/WebM) to a lightweight
+ * 16 kHz mono WAV File (up to 25s) so backend speech-to-coercion works without ffmpeg.
+ */
+export async function encodeFileTo16kWav(file, maxSeconds = 25) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!AudioCtx || !OfflineCtx || !file) return null;
+
+    const ctx = new AudioCtx();
+    try {
+      const arrayBuf = await file.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(arrayBuf);
+      const targetDur = Math.min(decoded.duration, maxSeconds);
+      const targetFrames = Math.max(1, Math.floor(targetDur * 16000));
+      const offline = new OfflineCtx(1, targetFrames, 16000);
+      const src = offline.createBufferSource();
+      src.buffer = decoded;
+      src.connect(offline.destination);
+      src.start(0);
+      const rendered = await offline.startRendering();
+      const wavBlob = audioBufferToWavBlob(rendered);
+      return new File([wavBlob], 'stt-16k.wav', { type: 'audio/wav' });
+    } finally {
+      await ctx.close().catch(() => {});
+    }
+  } catch {
+    return null;
+  }
+}

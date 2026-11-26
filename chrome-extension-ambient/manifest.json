@@ -13,10 +13,7 @@
   "host_permissions": [
     "http://localhost:8000/*",
     "http://127.0.0.1:8000/*",
-    "https://*.ngrok-free.app/*",
-    "https://*.trycloudflare.com/*",
-    "https://*.onrender.com/*",
-    "https://*.up.railway.app/*"
+    "https://*/*"
   ],
   "action": {
     "default_title": "Trinetra Ambient — Toggle / Authorize Tab Audio",

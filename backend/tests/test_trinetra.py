@@ -12,6 +12,7 @@ from app.services.demo_samples import list_demo_samples, load_demo_sample_bytes
 from app.services.history import get_recent_checks, get_session_stats, record_check
 from app.services.pdf_report import build_evidence_pdf
 from app.services.rate_limit import SlidingWindowRateLimiter
+from app.services.transcribe import _wav_to_16k_mono_pcm
 
 
 def _make_wav(seconds: float, rate: int = 8000) -> bytes:
@@ -149,6 +150,17 @@ class TestTrinetraBackend(unittest.TestCase):
         self.assertFalse(allowed)
         self.assertGreaterEqual(retry_after, 1)
         self.assertEqual(limiter.allow("10.0.0.2")[0], True)
+
+    def test_wav_resampler_and_multi_category_coercion_elevation(self) -> None:
+        pcm = _wav_to_16k_mono_pcm(_make_wav(5.0, rate=48000))
+        self.assertIsNotNone(pcm)
+        # 5 seconds at 16kHz * 2 bytes = 160000 bytes (approx)
+        self.assertGreater(len(pcm), 150000)
+
+        # Even if voice is REAL human (score 0.05), 2+ coercion categories must elevate to HIGH Suspicious
+        label, risk = _assess_result("real", 0.05, 10.0, True, None, coercion_categories_count=2)
+        self.assertEqual(label, "Suspicious / Needs Verification")
+        self.assertEqual(risk, "high")
 
 
 if __name__ == "__main__":
