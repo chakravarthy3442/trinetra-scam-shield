@@ -1,0 +1,48 @@
+name: Trinetra CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: |
+          cd backend
+          pip install -r requirements.txt
+      - name: Compile and run backend unit tests
+        run: |
+          cd backend
+          python -m py_compile app/main.py app/config.py app/schemas.py app/routers/api.py app/services/*.py
+          python -m unittest discover -s tests -v
+
+  frontend-and-extensions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install and build frontend
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+      - name: Validate Chrome Extensions
+        run: |
+          node --check chrome-extension/background.js
+          node --check chrome-extension/offscreen.js
+          node --check chrome-extension/popup.js
+          node -e "JSON.parse(require('fs').readFileSync('chrome-extension/manifest.json', 'utf8'))"
+          node --check chrome-extension-ambient/background.js
+          node --check chrome-extension-ambient/offscreen.js
+          node --check chrome-extension-ambient/content.js
+          node -e "JSON.parse(require('fs').readFileSync('chrome-extension-ambient/manifest.json', 'utf8'))"

@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "Trinetra Ambient",
+  "version": "1.0.0",
+  "description": "Floating Alexa/Siri-style voice-shield assistant for Google Meet, Zoom Web, Teams, and any browser tab.",
+  "permissions": [
+    "activeTab",
+    "tabCapture",
+    "offscreen",
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://localhost:8000/*",
+    "http://127.0.0.1:8000/*",
+    "https://*.ngrok-free.app/*",
+    "https://*.trycloudflare.com/*",
+    "https://*.onrender.com/*",
+    "https://*.up.railway.app/*"
+  ],
+  "action": {
+    "default_title": "Trinetra Ambient — Toggle / Authorize Tab Audio",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://meet.google.com/*",
+        "https://*.zoom.us/*",
+        "https://teams.microsoft.com/*",
+        "https://teams.live.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

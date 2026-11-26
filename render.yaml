@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: trinetra-scam-shield
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DETECTIF_API_KEY
+        sync: false
+      - key: NTFY_TOPIC
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: "*"
+      - key: RATE_LIMIT_RPM
+        value: "60"
+      - key: SERVE_FRONTEND
+        value: "true"

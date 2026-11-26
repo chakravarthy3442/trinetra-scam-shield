@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Trinetra Live Tab Bot</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div class="brand">
+          <div class="logo">🛡️</div>
+          <div>
+            <h1>Trinetra Tab Bot</h1>
+            <p>Calm Live Tab Deepfake Check</p>
+          </div>
+        </div>
+        <span id="apiBadge" class="pill pill-muted">Checking...</span>
+      </header>
+
+      <main class="content">
+        <div class="card">
+          <div class="field">
+            <label for="familyName">Caller / Family Name (optional)</label>
+            <input id="familyName" type="text" placeholder="e.g., Appa, Manoj" />
+          </div>
+
+          <div class="row-2">
+            <div class="field">
+              <label for="speakerId">Eidos Speaker ID (optional)</label>
+              <input id="speakerId" type="text" placeholder="e.g., manoj" />
+            </div>
+            <div class="field">
+              <label for="captureSeconds">Auto-Listen Window</label>
+              <select id="captureSeconds">
+                <option value="12" selected>12s (Recommended)</option>
+                <option value="8">8s (Quick)</option>
+                <option value="20">20s (Thorough)</option>
+                <option value="0">Manual Stop</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="idleActions">
+            <button id="startBtn" class="btn btn-primary">
+              🎧 Listen to Playing Tab &amp; Analyze
+            </button>
+            <p class="hint">
+              Plays audio normally while listening in the background — works on YouTube, WhatsApp Web, Meet, or any Chrome tab.
+            </p>
+          </div>
+
+          <div id="listeningBox" class="status-box hidden">
+            <div class="status-top">
+              <span class="dot-live"></span>
+              <strong>Listening to tab audio...</strong>
+              <span id="timerText" class="mono">00:00</span>
+            </div>
+            <div class="progress-track">
+              <div id="progressBar" class="progress-fill"></div>
+            </div>
+            <button id="stopBtn" class="btn btn-danger">⏹ Stop &amp; Analyze Now</button>
+          </div>
+
+          <div id="analyzingBox" class="status-box hidden">
+            <div class="status-top">
+              <strong>Analyzing voice with DetectifAI...</strong>
+            </div>
+            <p class="hint">Checking Aletheia deepfake markers &amp; Eidos speaker match.</p>
+          </div>
+        </div>
+
+        <div id="errorBox" class="alert alert-error hidden"></div>
+
+        <section id="verdictCard" class="verdict hidden">
+          <div id="verdictHeader" class="verdict-head">
+            <span id="verdictBadge" class="badge"></span>
+            <span id="clipDuration" class="muted-sm"></span>
+          </div>
+
+          <div class="verdict-body">
+            <div id="nextStepBox" class="next-step"></div>
+
+            <div class="scores-grid">
+              <div class="metric">
+                <span class="metric-label">Aletheia Score</span>
+                <strong id="aletheiaScore" class="metric-val">-</strong>
+                <span id="aletheiaSub" class="metric-sub"></span>
+              </div>
+              <div class="metric">
+                <span class="metric-label">Eidos Match</span>
+                <strong id="eidosMatch" class="metric-val">-</strong>
+                <span id="eidosSub" class="metric-sub"></span>
+              </div>
+            </div>
+
+            <div id="segmentsWrap" class="segments hidden">
+              <span class="metric-label">Segment Timestamps</span>
+              <div id="segmentsList" class="segments-list"></div>
+            </div>
+
+            <p id="ntfyStatus" class="muted-sm"></p>
+            <p class="disclaimer">
+              <strong>A score is evidence, not 100% proof.</strong> Always verify via callback.
+            </p>
+
+            <div class="verdict-actions">
+              <button id="pdfBtn" class="btn btn-outline">📄 Download 1-Page PDF</button>
+              <button id="resetBtn" class="btn btn-ghost">New Check</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
