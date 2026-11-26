@@ -462,6 +462,11 @@
           <div class="meter-track"><div id="bufferFill" class="meter-fill"></div></div>
         </div>
 
+        <div class="field">
+          <label for="transcriptInput">Suspicious Message / Chat Text (optional)</label>
+          <input id="transcriptInput" type="text" placeholder='e.g., "send me money urgently via UPI"' />
+        </div>
+
         <button id="settingsBtn" type="button" class="settings-toggle">
           ▸ Backend URL settings
         </button>
@@ -520,6 +525,7 @@
     meterStatus: shadow.getElementById('meterStatus'),
     bufferText: shadow.getElementById('bufferText'),
     bufferFill: shadow.getElementById('bufferFill'),
+    transcriptInput: shadow.getElementById('transcriptInput'),
     settingsBtn: shadow.getElementById('settingsBtn'),
     settingsWrap: shadow.getElementById('settingsWrap'),
     backendInput: shadow.getElementById('backendInput'),
@@ -581,6 +587,9 @@
   function applyPrefs(prefs) {
     if (!prefs) return;
     els.autoRollingChk.checked = Boolean(prefs.autoRolling);
+    if (document.activeElement !== els.transcriptInput && prefs.manualTranscript != null) {
+      els.transcriptInput.value = prefs.manualTranscript;
+    }
     if (document.activeElement !== els.backendInput) {
       els.backendInput.value = prefs.backendUrl || 'http://localhost:8000';
     }
@@ -708,12 +717,37 @@
     }
   }
 
+  function readLiveCaptionsFromPage() {
+    try {
+      const selectors = [
+        '.ytp-caption-segment',
+        '[jsname="tgaKEf"]',
+        '[data-is-auto-caption="true"]',
+        '[class*="caption"]',
+      ];
+      const parts = [];
+      for (const sel of selectors) {
+        document.querySelectorAll(sel).forEach((el) => {
+          const txt = (el.innerText || '').trim();
+          if (txt && txt.length > 2) parts.push(txt);
+        });
+      }
+      return Array.from(new Set(parts)).join(' ').slice(0, 600);
+    } catch {
+      return '';
+    }
+  }
+
   function pushPrefs() {
+    const manual = els.transcriptInput.value.trim();
+    const liveCaptions = manual ? '' : readLiveCaptionsFromPage();
     safeSendMessage({
       type: 'UI_UPDATE_PREFS',
       prefs: {
         autoRolling: els.autoRollingChk.checked,
         backendUrl: els.backendInput.value.trim() || 'http://localhost:8000',
+        manualTranscript: manual,
+        transcript: manual || liveCaptions,
       },
     });
   }
@@ -754,6 +788,8 @@
   });
 
   els.autoRollingChk.addEventListener('change', pushPrefs);
+  els.transcriptInput.addEventListener('change', pushPrefs);
+  els.transcriptInput.addEventListener('input', pushPrefs);
   els.backendInput.addEventListener('change', pushPrefs);
 
   els.settingsBtn.addEventListener('click', () => {

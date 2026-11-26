@@ -141,8 +141,8 @@ async def _transcribe_with_groq(
 
 
 async def _transcribe_pcm_google_free(wav_bytes: bytes) -> Optional[str]:
-    """Best-effort zero-key speech recognition on 16kHz PCM WAV."""
-    pcm_bytes = _wav_to_16k_mono_pcm(wav_bytes)
+    """Best-effort zero-key speech recognition on 16kHz PCM WAV (capped at 12s)."""
+    pcm_bytes = _wav_to_16k_mono_pcm(wav_bytes, max_seconds=12.0)
     if not pcm_bytes:
         return None
 
@@ -151,7 +151,7 @@ async def _transcribe_pcm_google_free(wav_bytes: bytes) -> Optional[str]:
         "lang": "en-IN",
         "key": _GOOGLE_SPEECH_PUBLIC_KEY,
     }
-    headers = {"Content-Type": "audio/l16; rate=16000"}
+    headers = {"Content-Type": "audio/l16; rate=16000;"}
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
             resp = await client.post(_GOOGLE_SPEECH_URL, params=params, headers=headers, content=pcm_bytes)

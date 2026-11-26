@@ -3,6 +3,7 @@ const OFFSCREEN_URL = 'offscreen.html';
 const DEFAULT_PREFS = {
   autoRolling: true,
   backendUrl: 'http://localhost:8000',
+  transcript: '',
 };
 
 let runtimeState = {
@@ -137,6 +138,7 @@ async function startCaptureForTab(tabId) {
       streamId,
       autoRolling: prefs.autoRolling,
       backendUrl: prefs.backendUrl,
+      transcript: prefs.transcript || '',
     },
   });
 

@@ -22,6 +22,7 @@ let currentConfig = {
   tabId: null,
   autoRolling: true,
   backendUrl: 'http://localhost:8000',
+  transcript: '',
 };
 
 function stopPipeline() {
@@ -175,6 +176,9 @@ async function runWindowAnalysis(reason) {
     const formData = new FormData();
     formData.append('file', wavBlob, 'ambient-12s.wav');
     formData.append('source', 'chrome_ambient');
+    if (currentConfig.transcript && currentConfig.transcript.trim()) {
+      formData.append('transcript', currentConfig.transcript.trim());
+    }
 
     const resp = await fetch(`${baseUrl}/api/analyze`, {
       method: 'POST',
